@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="App 远程配置管理 · 可视化编辑 · AES-256-GCM 加密" />
+  <title>配置工作台 · 加密 &amp; OSS</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        配置工作台
+        <small>AES-256-GCM · 本地运行</small>
+      </div>
+      <div class="nav-group">
+        <div class="nav-group-title">配置</div>
+        <button type="button" class="nav-item active" data-view="viewHome">配置列表</button>
+        <button type="button" class="nav-item" data-view="viewEditor">编辑主配置</button>
+      </div>
+      <div class="nav-group">
+        <div class="nav-group-title">加密</div>
+        <button type="button" class="nav-item" data-view="viewEncrypt">加密输出</button>
+        <button type="button" class="nav-item" data-view="viewDecrypt">解码工具</button>
+        <button type="button" class="nav-item" data-view="viewBootstrap">Bootstrap</button>
+      </div>
+      <div class="nav-group">
+        <div class="nav-group-title">帮助</div>
+        <button type="button" class="nav-item" data-view="viewGuide">使用说明</button>
+      </div>
+    </aside>
+
+    <div class="main">
+      <header class="topbar">
+        <h1 id="pageTitle">配置</h1>
+        <div class="topbar-actions">
+          <button type="button" class="btn" id="btnImportFile">导入 JSON</button>
+          <input type="file" id="importFile" accept=".json,application/json" hidden />
+        </div>
+      </header>
+
+      <div class="content">
+        <!-- 首页 -->
+        <section id="viewHome" class="view active">
+          <div class="card">
+            <h2>配置密码（AES 密钥）</h2>
+            <p style="font-size:0.84rem;color:var(--muted);margin-bottom:10px;">
+              与 App 内 <code>bootstrap.json</code> 的 <code>encryption_key</code> 必须一致。密钥仅在浏览器本地使用，不上传服务器。
+            </p>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+              <input type="password" id="encryptionKey" style="flex:1;min-width:240px;" placeholder="32 字节 Base64 密钥" />
+              <button type="button" class="btn" id="btnGenKey">生成密钥</button>
+              <button type="button" class="btn" id="btnCopyKey">复制</button>
+            </div>
+            <p id="keyMeta" style="font-size:0.78rem;color:var(--muted);">未输入密钥</p>
+            <div class="status" id="keyStatus"></div>
+          </div>
+
+          <div class="card">
+            <h2>新建配置</h2>
+            <div class="grid-tiles">
+              <div class="tile" id="tileMain">
+                <div class="tile-icon">⚙️</div>
+                <div class="tile-title">主配置 +</div>
+                <div class="tile-desc">API、面板类型、功能开关、DNS、轮播图、备用节点等</div>
+              </div>
+              <div class="tile" onclick="document.querySelector('[data-view=viewBootstrap]').click()">
+                <div class="tile-icon">📦</div>
+                <div class="tile-title">Bootstrap +</div>
+                <div class="tile-desc">生成 bootstrap.json（OSS 地址 + 密钥）</div>
+              </div>
+              <div class="tile" onclick="document.querySelector('[data-view=viewDecrypt]').click()">
+                <div class="tile-icon">🔓</div>
+                <div class="tile-title">解码工具</div>
+                <div class="tile-desc">解密 OSS 密文 → 编辑 → 再加密上传</div>
+              </div>
+              <div class="tile" onclick="document.querySelector('[data-view=viewEncrypt]').click()">
+                <div class="tile-icon">🔐</div>
+                <div class="tile-title">快速加密</div>
+                <div class="tile-desc">粘贴 JSON 直接生成 OSS 密文</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>我的配置</h2>
+            <p style="font-size:0.82rem;color:var(--muted);margin-bottom:12px;">保存在浏览器 localStorage，换电脑需导出 JSON 备份</p>
+            <div id="configList" class="config-list"></div>
+          </div>
+        </section>
+
+        <!-- 编辑器 -->
+        <section id="viewEditor" class="view">
+          <div class="notice">
+            填写下方表单后点「保存配置」，再点「加密并上传 OSS」生成密文。支持 v2board / xboard，可配置 <code>api_prefix</code> 自定义 API 路径。
+          </div>
+
+          <div class="card">
+            <h2 id="editorTitle">编辑主配置</h2>
+            <div class="form-grid" style="margin-bottom:14px;">
+              <div class="full">
+                <label class="field-label">配置名称（本地保存用）</label>
+                <input type="text" id="configName" placeholder="例如：优化云" />
+              </div>
+            </div>
+
+            <h3>品牌 &amp; 登录页</h3>
+            <div class="form-grid">
+              <div>
+                <label class="field-label">Authentication <span class="hint">品牌名</span></label>
+                <input type="text" id="f_Authentication" />
+              </div>
+              <div>
+                <label class="field-label">logo <span class="hint">Logo URL</span></label>
+                <input type="url" id="f_logo" />
+              </div>
+              <div class="full">
+                <label class="field-label">description <span class="hint">登录页描述</span></label>
+                <input type="text" id="f_description" />
+              </div>
+              <div class="full">
+                <label class="field-label">Carousel <span class="hint">轮播图 URL，每行一个</span></label>
+                <textarea id="f_carousel" rows="3" placeholder="https://example.com/banner1.jpg"></textarea>
+              </div>
+            </div>
+
+            <h3>面板 API</h3>
+            <div class="form-grid">
+              <div>
+                <label class="field-label">panel_type</label>
+                <select id="f_panel_type">
+                  <option value="v2board">v2board</option>
+                  <option value="xboard">xboard</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label">api_prefix <span class="hint">默认 /api/v1</span></label>
+                <input type="text" id="f_api_prefix" value="/api/v1" />
+              </div>
+              <div class="full">
+                <label class="field-label">hosts <span class="hint">每行一个，可填域名或完整 API 地址</span></label>
+                <textarea id="f_hosts" rows="4" placeholder="https://api.example.com/api/v1"></textarea>
+              </div>
+              <div class="full">
+                <label class="field-label">dns_txt_domains <span class="hint">DNS TXT 拉取 hosts，每行一个</span></label>
+                <textarea id="f_dns_txt_domains" rows="2"></textarea>
+              </div>
+              <div>
+                <label class="field-label">host_source</label>
+                <input type="url" id="f_host_source" />
+              </div>
+              <div>
+                <label class="field-label">InviteLink</label>
+                <input type="url" id="f_InviteLink" />
+              </div>
+            </div>
+
+            <h3>功能开关</h3>
+            <div class="form-grid">
+              <div class="switch-row"><input type="checkbox" id="f_notice" /><label for="f_notice">公告 notice</label></div>
+              <div class="switch-row"><input type="checkbox" id="f_exchange" /><label for="f_exchange">兑换 exchange</label></div>
+              <div class="switch-row"><input type="checkbox" id="f_TrafficDetails" /><label for="f_TrafficDetails">流量详情 TrafficDetails</label></div>
+              <div class="switch-row"><input type="checkbox" id="f_OnlineTicket" /><label for="f_OnlineTicket">在线工单 OnlineTicket</label></div>
+              <div class="switch-row"><input type="checkbox" id="f_prefer_encrypt" /><label for="f_prefer_encrypt">prefer_encrypt <span class="hint">订阅优先加密节点</span></label></div>
+            </div>
+
+            <h3>客服</h3>
+            <div class="form-grid">
+              <div>
+                <label class="field-label">chatType</label>
+                <select id="f_chatType">
+                  <option value="none">none</option>
+                  <option value="crisp">crisp</option>
+                  <option value="tawkto">tawkto</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label">chatLink</label>
+                <input type="url" id="f_chatLink" />
+              </div>
+              <div>
+                <label class="field-label">Customer</label>
+                <input type="text" id="f_Customer" />
+              </div>
+              <div>
+                <label class="field-label">UpdateUrl</label>
+                <input type="url" id="f_UpdateUrl" />
+              </div>
+            </div>
+
+            <h3>高级</h3>
+            <div class="form-grid">
+              <div class="full">
+                <label class="field-label">fallback_proxies <span class="hint">启动备用节点，每行一个链接</span></label>
+                <textarea id="f_fallback_proxies" rows="3"></textarea>
+              </div>
+              <div class="full">
+                <label class="field-label">campusHosts <span class="hint">校园网域名后缀，每行一个</span></label>
+                <textarea id="f_campusHosts" rows="2" placeholder="edu.cn"></textarea>
+              </div>
+            </div>
+
+            <h3>JSON 预览</h3>
+            <textarea id="jsonPreview" class="mono full" rows="12" readonly></textarea>
+
+            <div class="btn-row">
+              <button type="button" class="btn" id="btnLoadExample">载入示例</button>
+              <button type="button" class="btn" id="btnPreviewJson">刷新预览</button>
+              <button type="button" class="btn primary" id="btnSaveConfig">保存配置</button>
+              <button type="button" class="btn primary" id="btnEncryptEditor">加密并上传 OSS</button>
+            </div>
+            <div class="status" id="editorStatus"></div>
+          </div>
+        </section>
+
+        <!-- 加密 -->
+        <section id="viewEncrypt" class="view">
+          <div class="card">
+            <h2>加密输出（上传 OSS）</h2>
+            <div class="notice">
+              <strong>操作步骤：</strong>
+              <ul>
+                <li>1. 确认上方已设置正确的 encryption_key</li>
+                <li>2. 粘贴 JSON 或从「我的配置」点加密</li>
+                <li>3. 复制下方密文，整行上传到 OSS（文件名如 config.yaml）</li>
+                <li>4. 更新 bootstrap.json 中的 OSS 地址</li>
+              </ul>
+            </div>
+            <label class="field-label">明文 JSON（可选，直接粘贴）</label>
+            <textarea id="encryptInputJson" class="mono" rows="8" placeholder='{"Authentication":"…","hosts":[…]}'></textarea>
+            <div class="btn-row">
+              <button type="button" class="btn primary" id="btnEncryptQuick">加密</button>
+            </div>
+            <label class="field-label" style="margin-top:16px;">密文输出（单行 Base64）</label>
+            <textarea id="encryptOutput" class="mono" rows="6" readonly placeholder="加密后显示…"></textarea>
+            <div class="btn-row">
+              <button type="button" class="btn primary" id="btnCopyCipher">复制密文</button>
+            </div>
+            <div class="status" id="encryptStatus"></div>
+          </div>
+        </section>
+
+        <!-- 解密 -->
+        <section id="viewDecrypt" class="view">
+          <div class="card">
+            <h2>解码工具</h2>
+            <label class="field-label">OSS 密文（整行粘贴）</label>
+            <textarea id="decryptInput" class="mono" rows="5" placeholder="从 OSS 或服务器复制的 Base64 密文"></textarea>
+            <div class="btn-row">
+              <button type="button" class="btn primary" id="btnDecrypt">解密</button>
+            </div>
+            <label class="field-label" style="margin-top:14px;">解密结果 JSON</label>
+            <textarea id="decryptOutput" class="mono" rows="12" readonly></textarea>
+            <div class="btn-row">
+              <button type="button" class="btn" id="btnImportDecrypt">导入到编辑器</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>校验 Round-trip</h2>
+            <label class="field-label">原始 JSON</label>
+            <textarea id="verifyJson" class="mono" rows="4"></textarea>
+            <label class="field-label">密文</label>
+            <textarea id="verifyCipher" class="mono" rows="3"></textarea>
+            <div class="btn-row">
+              <button type="button" class="btn" id="btnVerify">校验</button>
+            </div>
+            <div class="status" id="decryptStatus"></div>
+          </div>
+        </section>
+
+        <!-- Bootstrap -->
+        <section id="viewBootstrap" class="view">
+          <div class="card">
+            <h2>生成 bootstrap.json</h2>
+            <p style="font-size:0.84rem;color:var(--muted);margin-bottom:12px;">
+              复制到 <code>Desktop/resources/config/bootstrap.json</code>，打包进 App。
+            </p>
+            <div class="form-grid">
+              <div class="full">
+                <label class="field-label">OSS 地址 1</label>
+                <input type="url" id="bs_url1" />
+              </div>
+              <div class="full">
+                <label class="field-label">OSS 地址 2（备用）</label>
+                <input type="url" id="bs_url2" />
+              </div>
+              <div class="full">
+                <label class="field-label">fallback_proxies（可选，每行一个）</label>
+                <textarea id="bs_fallback" rows="3"></textarea>
+              </div>
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn primary" id="btnBuildBootstrap">生成</button>
+              <button type="button" class="btn" id="btnCopyBootstrap">复制</button>
+            </div>
+            <textarea id="bootstrapOutput" class="mono" rows="14" readonly style="margin-top:12px;"></textarea>
+            <div class="status" id="bootstrapStatus"></div>
+          </div>
+        </section>
+
+        <!-- 说明 -->
+        <section id="viewGuide" class="view">
+          <div class="card">
+            <h2>完整发布流程</h2>
+            <ol style="margin-left:20px;line-height:1.8;font-size:0.9rem;">
+              <li><strong>新建主配置</strong>：填写品牌、hosts、panel_type、功能开关等</li>
+              <li><strong>设置配置密码</strong>：生成或粘贴 32 字节 Base64 密钥</li>
+              <li><strong>保存配置</strong>：存入「我的配置」便于下次修改</li>
+              <li><strong>加密</strong>：生成单行密文，复制到 OSS（如 config.yaml）</li>
+              <li><strong>生成 Bootstrap</strong>：填写 OSS URL + 同一密钥，写入 bootstrap.json</li>
+              <li><strong>打包 App</strong>：<code>npm run build:win</code>，extraResources 会带上 config 目录</li>
+            </ol>
+          </div>
+          <div class="card">
+            <h2>字段说明</h2>
+            <div class="chip-row">
+              <span class="chip">Authentication 品牌名</span>
+              <span class="chip">hosts API 地址</span>
+              <span class="chip">api_prefix 反代前缀</span>
+              <span class="chip">panel_type v2board/xboard</span>
+              <span class="chip">Carousel 登录轮播</span>
+              <span class="chip">fallback_proxies 备用节点</span>
+              <span class="chip">campusHosts 校园网</span>
+              <span class="chip">prefer_encrypt 加密节点优先</span>
+            </div>
+          </div>
+          <div class="card">
+            <h2>自动打包（无需全局 npm）</h2>
+            <p style="font-size:0.88rem;line-height:1.7;margin-bottom:10px;">
+              双击 <code>Desktop/一键打包.bat</code>，或在 PowerShell 中：
+            </p>
+            <pre style="font-family:var(--mono);font-size:0.8rem;background:#fafbfc;padding:12px;border-radius:8px;overflow:auto;">cd Desktop
+.\scripts\build-all.ps1 -Target android          # Android APK
+.\scripts\build-all.ps1 -Target win              # Windows 安装包
+.\scripts\build-all.ps1 -Target all -SkipCore      # 两者都打包
+.\scripts\build-all.ps1 -Target android -InstallApk # 打包并 adb 安装</pre>
+            <p style="font-size:0.82rem;color:var(--muted);">
+              打包前请确认 <code>resources/config/bootstrap.json</code> 已更新；脚本会自动同步到 Android assets。
+            </p>
+          </div>
+          <div class="card">
+            <h2>CLI 等价命令</h2>
+            <pre style="font-family:var(--mono);font-size:0.8rem;background:#fafbfc;padding:12px;border-radius:8px;overflow:auto;">npm run config:gen-key
+npm run config:encrypt
+npm run config:decrypt
+npm run config:verify
+npm run config:tool</pre>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,104 @@
+{
+  "name": "proxy-desktop",
+  "version": "0.1.0",
+  "description": "Electron desktop client — Clash.Meta + v2board panel",
+  "main": "./out/main/index.js",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "electron-vite build",
+    "preview": "electron-vite preview",
+    "build:win": "npm run build && electron-builder --win",
+    "build:mac": "npm run build && electron-builder --mac",
+    "build:linux": "npm run build && electron-builder --linux",
+    "config:gen-key": "node scripts/encrypt-config.mjs --generate-key",
+    "config:encrypt": "node scripts/encrypt-config.mjs --input ../Clients/config/remote_app_config.json",
+    "config:decrypt": "node scripts/encrypt-config.mjs --decrypt --ciphertext ../Clients/config/remote_app_config.encrypted.txt --output ../Clients/config/remote_app_config.decrypted.json",
+    "config:verify": "node scripts/encrypt-config.mjs --verify --input ../Clients/config/remote_app_config.json --ciphertext ../Clients/config/remote_app_config.encrypted.txt",
+    "config:tool": "powershell -NoProfile -Command \"Start-Process (Resolve-Path './jiemi/index.html').Path\"",
+    "config:serve": "npx --yes serve jiemi -p 8765",
+    "config:sync-bootstrap": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sync-bootstrap.ps1",
+    "pack:win": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-all.ps1 -Target win",
+    "pack:android": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-all.ps1 -Target android",
+    "pack:all": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-all.ps1 -Target all -SkipCore",
+    "pack:android:install": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-all.ps1 -Target android -InstallApk",
+    "pack:mac": "npm run build:mac",
+    "core:copy:mac": "bash scripts/copy-core-mac.sh",
+    "setup:mac": "bash scripts/setup-mac-dev.sh",
+    "install:electron": "node scripts/install-electron-mac.js"
+  },
+  "build": {
+    "appId": "com.proxy.desktop",
+    "productName": "Proxy Desktop",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "out/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "resources/config",
+        "to": "config",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "resources/core",
+        "to": "core",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "resources/data",
+        "to": "data",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.utilities",
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ]
+    }
+  },
+  "dependencies": {
+    "axios": "^1.7.9",
+    "https-proxy-agent": "^5.0.1",
+    "qrcode": "^1.5.4",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^7.1.1",
+    "socks-proxy-agent": "^7.0.0",
+    "zustand": "^5.0.2"
+  },
+  "devDependencies": {
+    "@types/qrcode": "^1.5.5",
+    "@types/react": "^18.3.18",
+    "@types/react-dom": "^18.3.5",
+    "@vitejs/plugin-react": "^4.3.4",
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8",
+    "electron-vite": "^2.3.0",
+    "typescript": "^5.7.2",
+    "vite": "^5.4.11"
+  }
+}

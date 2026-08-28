@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>云端配置 JSON 生成器</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+      min-height: 100vh;
+      color: #e0e0e0;
+      padding: 20px;
+    }
+    .container { max-width: 1060px; margin: 0 auto; }
+    h1 { text-align: center; margin-bottom: 20px; color: #00d4ff; }
+
+    .config-panel,
+    .build-panel {
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    .config-panel {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    .build-panel {
+      background: rgba(0,255,136,0.05);
+      border: 1px solid rgba(0,255,136,0.2);
+    }
+    .config-panel h2,
+    .build-panel h2 {
+      font-size: 18px;
+      margin-bottom: 15px;
+    }
+    .config-panel h2 { color: #00d4ff; }
+    .build-panel h2 { color: #00ff88; }
+
+    .row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .row.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .form-group { margin-bottom: 12px; }
+    .form-group label { display: block; margin-bottom: 6px; color: #aaa; font-size: 13px; }
+
+    input[type="text"],
+    input[type="number"],
+    select,
+    textarea {
+      width: 100%;
+      min-height: 42px;
+      padding: 10px 12px;
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 6px;
+      background: rgba(0,0,0,0.3);
+      color: #fff;
+      font-size: 14px;
+      resize: vertical;
+    }
+    textarea { min-height: 96px; line-height: 1.5; }
+    input[type="text"]:focus,
+    input[type="number"]:focus,
+    select:focus,
+    textarea:focus {
+      outline: none;
+      border-color: #00d4ff;
+      box-shadow: 0 0 0 2px rgba(0,212,255,0.12);
+    }
+
+    .status { padding: 12px 15px; border-radius: 6px; margin-bottom: 15px; }
+    .status.info { background: rgba(0,212,255,0.1); border: 1px solid rgba(0,212,255,0.3); color: #9be8ff; }
+    .status.success { background: rgba(0,255,136,0.1); border: 1px solid rgba(0,255,136,0.3); color: #00ff88; }
+    .status.error { background: rgba(255,68,68,0.1); border: 1px solid rgba(255,68,68,0.3); color: #ff7777; }
+
+    .btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+    .btn {
+      height: 42px;
+      padding: 0 16px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .btn-primary { background: linear-gradient(135deg, #00d4ff, #0099cc); color: #001018; }
+    .btn-success { background: linear-gradient(135deg, #00ff88, #00cc6a); color: #00160a; }
+    .btn-warning { background: linear-gradient(135deg, #ffaa00, #ff8800); color: #261700; }
+
+    .help-text { font-size: 12px; color: #999; margin-top: 6px; }
+    .json-output { min-height: 320px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .list-editor {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .list-item {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .list-item input[type="text"] {
+      flex: 1;
+      min-width: 220px;
+      min-height: 42px;
+      padding: 10px 12px;
+    }
+    .list-item .btn-remove {
+      height: 32px;
+      padding: 0 10px;
+      border: 1px solid rgba(255,68,68,0.5);
+      background: rgba(255,68,68,0.25);
+      color: #ff8d8d;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 12px;
+      flex-shrink: 0;
+    }
+
+    @media (max-width: 900px) {
+      .row, .row.two { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>云端配置 JSON 生成器</h1>
+
+  <div id="status" class="status info">请填写字段后点击“生成 JSON”。</div>
+
+  <div class="config-panel">
+    <h2>基础信息</h2>
+    <div class="row two">
+      <div class="form-group">
+        <label>应用名称（Authentication）</label>
+        <input id="Authentication" type="text" placeholder="企鹅云">
+      </div>
+      <div class="form-group">
+        <label>站点描述（description）</label>
+        <input id="description" type="text" placeholder="世界触手可得">
+      </div>
+      <div class="form-group">
+        <label>官网（host_source）</label>
+        <input id="host_source" type="text" placeholder="https://example.com">
+      </div>
+    </div>
+
+    <div class="row two">
+      <div class="form-group">
+        <label>群组（Customer）</label>
+        <input id="Customer" type="text" placeholder="https://t.me/xxxx">
+      </div>
+      <div class="form-group">
+        <label>邀请链接（InviteLink）</label>
+        <input id="InviteLink" type="text" placeholder="https://example.com/#/register?code=">
+      </div>
+    </div>
+
+    <div class="row two">
+      <div class="form-group">
+        <label>更新地址（UpdateUrl）</label>
+        <input id="UpdateUrl" type="text" placeholder="https://example.com/update.json">
+      </div>
+      <div class="form-group">
+        <label>面板类型（panel_type）</label>
+        <select id="panel_type">
+          <option value="" selected>请选择</option>
+          <option value="v2board">v2board</option>
+          <option value="xboard">xboard</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="row two">
+      <div class="form-group">
+        <label>客服系统类型（chatType）</label>
+        <select id="chatType">
+          <option value="" selected>请选择</option>
+          <option value="none">none</option>
+          <option value="crisp">crisp</option>
+          <option value="tawkto">tawkto</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>客服 URL（chatLink）</label>
+        <input id="chatLink" type="text">
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="form-group">
+        <label>公告提示（公告标签需设为：弹窗）</label>
+        <select id="notice">
+          <option value="1">开启</option>
+          <option value="0" selected>关闭</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>礼品卡功能（exchange）</label>
+        <select id="exchange">
+          <option value="1">开启</option>
+          <option value="0" selected>关闭</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>流量明细（TrafficDetails）</label>
+        <select id="TrafficDetails">
+          <option value="1">开启</option>
+          <option value="0" selected>关闭</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>在线工单（OnlineTicket）</label>
+        <select id="OnlineTicket">
+          <option value="1">开启</option>
+          <option value="0" selected>关闭</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <div class="config-panel">
+    <h2>列表字段</h2>
+    <div class="row two">
+      <div class="form-group">
+        <label>API 列表（hosts，一行一个），例：https://example.com/api/v1 。 /api/v1为接口路径</label>
+        <textarea id="hosts"></textarea>
+      </div>
+      <div class="form-group">
+        <label>轮播图地址（Carousel，一行一个）（分辨率推荐：580x1080）（可选）</label>
+        <textarea id="carousel"></textarea>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>校园网域名（campusHosts，一行一个）（可选）</label>
+      <textarea id="campusHosts"></textarea>
+      <div class="help-text">chatType = none 时 chatLink 必须留空；chatType 非 none 时 chatLink 必填。</div>
+    </div>
+	<br />
+    <div class="form-group">
+      <label>DNS TXT 域名（dns_txt_domains）（可选）</label>
+      <div id="dnsTxtDomainsContainer" class="list-editor"></div>
+      <button class="btn btn-primary" id="addDnsTxtDomainBtn" type="button" style="margin-top:8px">+ 添加 DNS TXT 域名</button>
+      <div class="help-text">示例：api.vtx.team（最多 2 个）</div>
+    </div>
+	<br />
+    <div class="form-group">
+      <label>临时代理节点（fallback_proxies）（可选）</label>
+      <div id="fallbackProxiesContainer" class="list-editor"></div>
+      <button class="btn btn-primary" id="addFallbackProxyBtn" type="button" style="margin-top:8px">+ 添加临时代理节点</button>
+      <div class="help-text">支持 vmess / vless / ss / ssr / trojan / hysteria / hysteria2 / tuic 链接。</div>
+    </div>
+	<br />
+    <div class="btn-row">
+      <button class="btn btn-primary" id="generateBtn">生成 JSON</button>
+      <button class="btn btn-success" id="copyBtn">复制 JSON</button>
+      <button class="btn btn-warning" id="downloadBtn">下载 JSON</button>
+    </div>
+  </div>
+
+  <div class="build-panel">
+    <h2>JSON 输出</h2>
+    <textarea id="jsonOutput" class="json-output" readonly></textarea>
+    <div class="help-text" style="margin-top: 10px;">
+      若你需要进行 OSS 源加密，请将下方“加密密文输出”中的密文写入你的 JSON 文件；若不需要加密，直接复制此处 JSON 输出内容即可。
+    </div>
+  </div>
+
+  <div class="build-panel">
+    <h2>加密密文输出</h2>
+    <div class="help-text">加密格式: Nonce(16) + Ciphertext + Tag(16)，最终输出 Base64。</div>
+    <div class="btn-row">
+      <button class="btn btn-primary" id="encryptBtn">生成加密密文</button>
+      <button class="btn btn-success" id="copyCipherBtn">复制密文</button>
+      <button class="btn btn-warning" id="downloadCipherBtn">下载密文</button>
+    </div>
+    <textarea id="cipherOutput" class="json-output" readonly style="min-height: 220px; margin-top: 12px;"></textarea>
+  </div>
+</div>
+
+<script>
+const DEFAULT_ENCRYPTION_KEY = 'ysko2YHO6szW9tv5W6g0RM+XOrVe9A1mvGW5gKwFRZU=';
+const MAX_DNS_TXT_DOMAINS = 2;
+let dnsTxtDomains = [''];
+let fallbackProxies = [''];
+
+function setStatus(message, type){
+  const el = document.getElementById('status');
+  el.textContent = message;
+  el.className = 'status ' + (type || 'info');
+}
+
+function splitLines(value){
+  return String(value || '')
+    .split(/\r?\n/)
+    .map(v => v.trim())
+    .filter(Boolean);
+}
+
+function normalizeStringList(raw){
+  const values = Array.isArray(raw)
+    ? raw
+    : (typeof raw === 'string' ? raw.split(/\r?\n|,/) : []);
+  const seen = new Set();
+  const result = [];
+  values.forEach(v => {
+    const item = String(v || '').trim();
+    if (!item || seen.has(item)) return;
+    seen.add(item);
+    result.push(item);
+  });
+  return result;
+}
+
+function normalizeDnsTxtDomains(raw){
+  return normalizeStringList(raw).slice(0, MAX_DNS_TXT_DOMAINS);
+}
+
+function ensureEditableDnsTxtDomains(raw){
+  const values = Array.isArray(raw)
+    ? raw
+    : (typeof raw === 'string' ? raw.split(/\r?\n|,/) : []);
+  const normalized = values
+    .map(v => String(v || '').trim())
+    .slice(0, MAX_DNS_TXT_DOMAINS);
+  return normalized.length ? normalized : [''];
+}
+
+function ensureEditableStringList(raw){
+  const values = normalizeStringList(raw);
+  return values.length ? values : [''];
+}
+
+function syncDnsTxtDomainsFromInputs(){
+  const list = [...document.querySelectorAll('.dns-txt-domain-input')]
+    .map(el => (el.value || '').trim());
+  dnsTxtDomains = list.length ? list : [''];
+}
+
+function syncFallbackProxiesFromInputs(){
+  const list = [...document.querySelectorAll('.fallback-proxy-input')]
+    .map(el => (el.value || '').trim());
+  fallbackProxies = list.length ? list : [''];
+}
+
+function updateDnsTxtDomainAddButtonState(){
+  const btn = document.getElementById('addDnsTxtDomainBtn');
+  if (!btn) return;
+  const count = ensureEditableDnsTxtDomains(dnsTxtDomains).length;
+  const canAdd = count < MAX_DNS_TXT_DOMAINS;
+  btn.disabled = !canAdd;
+  btn.style.opacity = canAdd ? '1' : '0.6';
+  btn.title = canAdd ? '' : 'DNS TXT 域名最多 2 个';
+}
+
+function createListItem(value, index, inputClass, placeholder, onRemove){
+  const row = document.createElement('div');
+  row.className = 'list-item';
+  row.innerHTML =
+    '<input type="text" class="' + inputClass + '" value="' + escapeHtml(value || '') + '" placeholder="' + escapeHtml(placeholder) + '">' +
+    '<button type="button" class="btn-remove" data-remove-index="' + index + '">删除</button>';
+  row.querySelector('[data-remove-index]').addEventListener('click', () => onRemove(index));
+  return row;
+}
+
+function escapeHtml(text){
+  return String(text || '')
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function renderDnsTxtDomains(){
+  const box = document.getElementById('dnsTxtDomainsContainer');
+  box.innerHTML = '';
+  dnsTxtDomains = ensureEditableDnsTxtDomains(dnsTxtDomains);
+  dnsTxtDomains.forEach((value, index) => {
+    box.appendChild(createListItem(
+      value,
+      index,
+      'dns-txt-domain-input',
+      'api.vtx.team',
+      removeDnsTxtDomain
+    ));
+  });
+  updateDnsTxtDomainAddButtonState();
+}
+
+function renderFallbackProxies(){
+  const box = document.getElementById('fallbackProxiesContainer');
+  box.innerHTML = '';
+  if (!fallbackProxies.length) fallbackProxies = [''];
+  fallbackProxies.forEach((value, index) => {
+    box.appendChild(createListItem(
+      value,
+      index,
+      'fallback-proxy-input',
+      'vmess:// 或 vless:// 等',
+      removeFallbackProxy
+    ));
+  });
+}
+
+function addDnsTxtDomain(){
+  syncDnsTxtDomainsFromInputs();
+  dnsTxtDomains = ensureEditableDnsTxtDomains(dnsTxtDomains);
+  if (dnsTxtDomains.length >= MAX_DNS_TXT_DOMAINS) {
+    renderDnsTxtDomains();
+    setStatus('DNS TXT 域名最多只能填写 2 个', 'error');
+    return;
+  }
+  dnsTxtDomains.push('');
+  renderDnsTxtDomains();
+}
+
+function removeDnsTxtDomain(index){
+  syncDnsTxtDomainsFromInputs();
+  dnsTxtDomains.splice(index, 1);
+  dnsTxtDomains = ensureEditableDnsTxtDomains(dnsTxtDomains);
+  renderDnsTxtDomains();
+}
+
+function addFallbackProxy(){
+  syncFallbackProxiesFromInputs();
+  fallbackProxies.push('');
+  renderFallbackProxies();
+}
+
+function removeFallbackProxy(index){
+  syncFallbackProxiesFromInputs();
+  fallbackProxies.splice(index, 1);
+  if (!fallbackProxies.length) fallbackProxies = [''];
+  renderFallbackProxies();
+}
+
+function toInt01(id){
+  return Number(document.getElementById(id).value) === 1 ? 1 : 0;
+}
+
+function syncChatLinkState(){
+  const chatType = document.getElementById('chatType').value;
+  const chatLinkInput = document.getElementById('chatLink');
+  const isNone = chatType === 'none';
+  chatLinkInput.disabled = isNone;
+  if (isNone) {
+    chatLinkInput.value = '';
+    chatLinkInput.placeholder = 'chatType = none 时无需填写';
+  } else if (chatType === 'tawkto') {
+    chatLinkInput.value = 'https://tawk.to/chat/xxxxxxxxxxx/xxxxxx';
+  } else if (chatType === 'crisp') {
+    chatLinkInput.value = 'https://go.crisp.chat/chat/embed/?website_id=xxxxxx';
+  } else {
+    chatLinkInput.placeholder = 'https://example.com/chat';
+  }
+}
+
+function buildJson(){
+  syncDnsTxtDomainsFromInputs();
+  syncFallbackProxiesFromInputs();
+
+  const chatType = document.getElementById('chatType').value;
+  const chatLink = document.getElementById('chatLink').value.trim();
+
+  if (!chatType) {
+    throw new Error('请选择 chatType');
+  }
+
+  if (chatType === 'none' && chatLink) {
+    throw new Error('chatType 为 none 时，chatLink 不可填写');
+  }
+
+  if (chatType !== 'none' && !chatLink) {
+    throw new Error('chatType 不为 none 时，chatLink 不能为空');
+  }
+
+  const hosts = splitLines(document.getElementById('hosts').value);
+  if (!hosts.length) {
+    throw new Error('hosts 至少填写一个 API 地址');
+  }
+
+  const carouselLines = splitLines(document.getElementById('carousel').value);
+  const carousel = carouselLines.length
+    ? carouselLines.map(url => ({ Carouselimages: url }))
+    : [{ Carouselimages: '' }];
+
+  return {
+    Authentication: document.getElementById('Authentication').value.trim(),
+	description: document.getElementById('description').value.trim(),
+    host_source: document.getElementById('host_source').value.trim(),
+    Customer: document.getElementById('Customer').value.trim(),
+    chatType,
+    chatLink,
+    InviteLink: document.getElementById('InviteLink').value.trim(),
+    UpdateUrl: document.getElementById('UpdateUrl').value.trim(),
+    notice: toInt01('notice'),
+    exchange: toInt01('exchange'),
+    panel_type: document.getElementById('panel_type').value,
+    TrafficDetails: toInt01('TrafficDetails'),
+    OnlineTicket: toInt01('OnlineTicket'),
+    dns_txt_domains: normalizeDnsTxtDomains(dnsTxtDomains),
+    fallback_proxies: normalizeStringList(fallbackProxies),
+    hosts,
+    Carousel: carousel,
+    campusHosts: splitLines(document.getElementById('campusHosts').value)
+  };
+}
+
+function renderJson(){
+  const data = buildJson();
+  const text = JSON.stringify(data, null, 2);
+  document.getElementById('jsonOutput').value = text;
+  setStatus('JSON 生成成功', 'success');
+  return text;
+}
+
+async function copyJson(){
+  try {
+    const text = document.getElementById('jsonOutput').value || renderJson();
+    await navigator.clipboard.writeText(text);
+    setStatus('JSON 已复制到剪贴板', 'success');
+  } catch (e) {
+    setStatus('复制失败: ' + (e.message || e), 'error');
+  }
+}
+
+function downloadJson(){
+  try {
+    const text = document.getElementById('jsonOutput').value || renderJson();
+    const blob = new Blob([text], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'app-config.json';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    setStatus('JSON 文件已下载', 'success');
+  } catch (e) {
+    setStatus('下载失败: ' + (e.message || e), 'error');
+  }
+}
+
+function base64ToBytes(base64Text){
+  const text = String(base64Text || '').trim().replace(/\s+/g, '');
+  if (!text) {
+    throw new Error('默认密钥为空');
+  }
+  try {
+    const binary = atob(text);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return bytes;
+  } catch (_) {
+    throw new Error('密钥不是合法 Base64');
+  }
+}
+
+function bytesToBase64(bytes){
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    const chunk = bytes.subarray(i, i + chunkSize);
+    binary += String.fromCharCode.apply(null, chunk);
+  }
+  return btoa(binary);
+}
+
+async function encryptJsonToCipher(){
+  if (!window.crypto || !window.crypto.subtle) {
+    throw new Error('当前浏览器不支持 Web Crypto API');
+  }
+
+  const keyBytes = base64ToBytes(DEFAULT_ENCRYPTION_KEY);
+  if (keyBytes.length !== 32) {
+    throw new Error('密钥长度错误: 预期 32 字节，实际 ' + keyBytes.length + ' 字节');
+  }
+
+  const jsonText = document.getElementById('jsonOutput').value || renderJson();
+  const plainBytes = new TextEncoder().encode(jsonText);
+
+  const key = await crypto.subtle.importKey(
+    'raw',
+    keyBytes,
+    { name: 'AES-GCM' },
+    false,
+    ['encrypt']
+  );
+
+  const nonce = crypto.getRandomValues(new Uint8Array(16));
+  const encryptedBuffer = await crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv: nonce, tagLength: 128 },
+    key,
+    plainBytes
+  );
+
+  const encryptedBytes = new Uint8Array(encryptedBuffer);
+  const resultBytes = new Uint8Array(nonce.length + encryptedBytes.length);
+  resultBytes.set(nonce, 0);
+  resultBytes.set(encryptedBytes, nonce.length);
+
+  const cipherBase64 = bytesToBase64(resultBytes);
+  document.getElementById('cipherOutput').value = cipherBase64;
+  setStatus('密文生成成功', 'success');
+  return cipherBase64;
+}
+
+async function copyCipher(){
+  try {
+    const text = document.getElementById('cipherOutput').value || await encryptJsonToCipher();
+    await navigator.clipboard.writeText(text);
+    setStatus('密文已复制到剪贴板', 'success');
+  } catch (e) {
+    setStatus('复制密文失败: ' + (e.message || e), 'error');
+  }
+}
+
+async function downloadCipher(){
+  try {
+    const text = document.getElementById('cipherOutput').value || await encryptJsonToCipher();
+    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'app-config.encrypted.txt';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    setStatus('密文文件已下载', 'success');
+  } catch (e) {
+    setStatus('下载密文失败: ' + (e.message || e), 'error');
+  }
+}
+
+function bindEvents(){
+  document.getElementById('addDnsTxtDomainBtn').addEventListener('click', addDnsTxtDomain);
+  document.getElementById('addFallbackProxyBtn').addEventListener('click', addFallbackProxy);
+  document.getElementById('generateBtn').addEventListener('click', () => {
+    try {
+      renderJson();
+    } catch (e) {
+      setStatus('生成失败: ' + (e.message || e), 'error');
+    }
+  });
+  document.getElementById('copyBtn').addEventListener('click', copyJson);
+  document.getElementById('downloadBtn').addEventListener('click', downloadJson);
+  document.getElementById('encryptBtn').addEventListener('click', async () => {
+    try {
+      await encryptJsonToCipher();
+    } catch (e) {
+      setStatus('加密失败: ' + (e.message || e), 'error');
+    }
+  });
+  document.getElementById('copyCipherBtn').addEventListener('click', copyCipher);
+  document.getElementById('downloadCipherBtn').addEventListener('click', downloadCipher);
+  document.getElementById('chatType').addEventListener('change', syncChatLinkState);
+}
+
+window.onload = function(){
+  renderDnsTxtDomains();
+  renderFallbackProxies();
+  bindEvents();
+  syncChatLinkState();
+};
+</script>
+</body>
+</html>

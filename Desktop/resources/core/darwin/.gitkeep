@@ -1,0 +1,2 @@
+# Place macOS Core binary here: porxyCore
+# Build via: ../scripts/copy-core-mac.sh

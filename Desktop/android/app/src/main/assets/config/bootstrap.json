@@ -1,0 +1,12 @@
+{
+  "sources": [
+    {
+      "url": "http://8.210.55.200:52099/config.yaml",
+      "encryption_key": "poo7QKxG6DRrlRZeG+Qq/VPA2Qn4y5ZgKNYYrfKIGgE="
+    },
+    {
+      "url": "https://kk-kaixin520.oss-cn-beijing.aliyuncs.com/config.yaml",
+      "encryption_key": "poo7QKxG6DRrlRZeG+Qq/VPA2Qn4y5ZgKNYYrfKIGgE="
+    }
+  ]
+}

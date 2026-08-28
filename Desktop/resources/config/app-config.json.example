@@ -1,0 +1,7 @@
+{
+  "Authentication": "开心云New",
+  "panel_type": "v2board",
+  "hosts": [
+    "https://你的面板域名/api/v1"
+  ]
+}

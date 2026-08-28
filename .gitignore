@@ -1,0 +1,23 @@
+# macOS / Windows
+.DS_Store
+Thumbs.db
+
+# Electron Desktop
+Desktop/node_modules/
+Desktop/out/
+Desktop/dist/
+Desktop/*.log
+
+# 本地工具链（体积大，不进仓库）
+Desktop/.tools/
+
+# Android 本机配置与构建产物
+Desktop/android/local.properties
+Desktop/android/.gradle/
+Desktop/android/**/build/
+Desktop/android/.cxx/
+
+# 密钥（切勿提交）
+*.jks
+*.keystore
+*.p12
