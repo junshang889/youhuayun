@@ -41,6 +41,23 @@ jobs:
             "platforms;android-36" \
             "build-tools;36.0.0"
 
+      - name: Write local.properties
+        working-directory: Desktop/android
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          if [[ -z "$SDK" || ! -d "$SDK" ]]; then
+            echo "::error::ANDROID_SDK_ROOT / ANDROID_HOME 未设置或目录不存在" >&2
+            env | sort
+            exit 1
+          fi
+          printf 'sdk.dir=%s\n' "$SDK" > local.properties
+          echo "sdk.dir=$SDK"
+          echo "=== ndk ==="
+          ls -1 "$SDK/ndk" 2>/dev/null || echo "(no ndk dir)"
+          echo "=== cmake ==="
+          ls -1 "$SDK/cmake" 2>/dev/null || echo "(no cmake dir)"
+
       - name: Setup FlClash modules (if missing)
         working-directory: Desktop/android
         run: |
@@ -68,7 +85,17 @@ jobs:
           fi
 
       - name: Build Debug APK
-        run: chmod +x gradlew && ./gradlew :app:assembleDebug --stacktrace
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          if ! ./gradlew :app:assembleDebug --stacktrace --no-daemon; then
+            echo "::error::Gradle 构建失败，附 CMake/编译日志摘要"
+            find . -name 'CMakeError.log' -o -name 'CMakeOutput.log' 2>/dev/null | while read -r f; do
+              echo "===== $f ====="
+              tail -n 100 "$f" || true
+            done
+            exit 1
+          fi
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
