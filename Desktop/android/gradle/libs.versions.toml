@@ -14,6 +14,7 @@ desugarJdkLibs = "2.1.5"
 annotationJvm = "1.9.1"
 coreSplashscreen = "1.0.1"
 smaliDexlib2 = "3.0.9"
+coroutines = "1.9.0"
 
 [libraries]
 androidx-core = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
@@ -31,3 +32,4 @@ desugar-jdk-libs = { module = "com.android.tools:desugar_jdk_libs", version.ref 
 annotation-jvm = { module = "androidx.annotation:annotation-jvm", version.ref = "annotationJvm" }
 core-splashscreen = { module = "androidx.core:core-splashscreen", version.ref = "coreSplashscreen" }
 smali-dexlib2 = { module = "com.android.tools.smali:smali-dexlib2", version.ref = "smaliDexlib2" }
+kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }

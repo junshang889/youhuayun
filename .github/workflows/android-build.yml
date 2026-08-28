@@ -30,36 +30,47 @@ jobs:
 
       - name: Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0 cmake;3.22.1'
 
-      - name: Install NDK / CMake / SDK platform
-        run: |
-          set -euo pipefail
-          yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager --install \
-            "ndk;27.3.13750724" \
-            "cmake;3.22.1" \
-            "platforms;android-36" \
-            "build-tools;36.0.0"
+      - name: NDK r27c
+        uses: nttld/setup-ndk@v1
+        id: ndk
+        with:
+          ndk-version: r27c
+          add-to-path: false
 
       - name: Write local.properties
-        working-directory: Desktop/android
         run: |
           set -euo pipefail
           SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          NDK="${{ steps.ndk.outputs.ndk-path }}"
           if [[ -z "$SDK" || ! -d "$SDK" ]]; then
-            echo "::error::ANDROID_SDK_ROOT / ANDROID_HOME 未设置或目录不存在" >&2
+            echo "::error::Android SDK 目录无效: ${SDK:-<empty>}" >&2
             env | sort
             exit 1
           fi
-          printf 'sdk.dir=%s\n' "$SDK" > local.properties
-          echo "sdk.dir=$SDK"
-          echo "=== ndk ==="
-          ls -1 "$SDK/ndk" 2>/dev/null || echo "(no ndk dir)"
-          echo "=== cmake ==="
+          if [[ ! -f "$NDK/source.properties" ]]; then
+            echo "::error::NDK 未真正安装: $NDK" >&2
+            ls -la "$NDK" 2>/dev/null || true
+            exit 1
+          fi
+          mkdir -p "$SDK/ndk"
+          if [[ ! -e "$SDK/ndk/27.3.13750724" ]]; then
+            ln -s "$NDK" "$SDK/ndk/27.3.13750724"
+          fi
+          {
+            printf 'sdk.dir=%s\n' "$SDK"
+            printf 'ndk.dir=%s\n' "$NDK"
+          } > local.properties
+          echo "----- local.properties -----"
+          cat local.properties
+          echo "----- NDK source.properties -----"
+          cat "$NDK/source.properties"
+          echo "----- cmake -----"
           ls -1 "$SDK/cmake" 2>/dev/null || echo "(no cmake dir)"
 
       - name: Setup FlClash modules (if missing)
-        working-directory: Desktop/android
         run: |
           if [[ ! -d core/src || ! -d service/src || ! -d common/src ]]; then
             bash scripts/setup-android-modules.sh
@@ -88,14 +99,31 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x gradlew
-          if ! ./gradlew :app:assembleDebug --stacktrace --no-daemon; then
-            echo "::error::Gradle 构建失败，附 CMake/编译日志摘要"
-            find . -name 'CMakeError.log' -o -name 'CMakeOutput.log' 2>/dev/null | while read -r f; do
+          set +e
+          ./gradlew :app:assembleDebug --stacktrace --no-daemon 2>&1 | tee gradle-build.log
+          status=${PIPESTATUS[0]}
+          set -e
+          if [[ "$status" -ne 0 ]]; then
+            echo "::error::Gradle 构建失败，见 gradle-build.log 末尾"
+            echo "===== last 150 lines ====="
+            tail -n 150 gradle-build.log
+            echo "===== errors ====="
+            grep -E 'error:|^e: |FAILURE:|What went wrong|Caused by:|Unresolved' gradle-build.log | tail -n 80 || true
+            find . -name 'CMakeError.log' 2>/dev/null | while read -r f; do
               echo "===== $f ====="
-              tail -n 100 "$f" || true
+              tail -n 80 "$f" || true
             done
             exit 1
           fi
+
+      - name: Upload gradle log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-gradle-log
+          path: Desktop/android/gradle-build.log
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

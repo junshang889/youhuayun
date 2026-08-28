@@ -31,4 +31,5 @@ dependencies {
     implementation(project(":common"))
     implementation(libs.gson)
     implementation(libs.androidx.core)
+    implementation(libs.kotlinx.coroutines.android)
 }
