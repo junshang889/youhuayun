@@ -78,27 +78,6 @@ jobs:
             echo "core/service/common already present"
           fi
 
-      - name: Accept Android SDK licenses
-        run: |
-          set -euo pipefail
-          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
-          SDKMANAGER=""
-          for candidate in \
-            "$SDK/cmdline-tools/latest/bin/sdkmanager" \
-            "$SDK/cmdline-tools/bin/sdkmanager" \
-            "$SDK/tools/bin/sdkmanager"; do
-            if [[ -x "$candidate" ]]; then
-              SDKMANAGER="$candidate"
-              break
-            fi
-          done
-          if [[ -z "$SDKMANAGER" ]]; then
-            echo "::error::未找到 sdkmanager，无法确认 Android SDK license" >&2
-            ls -la "$SDK" >&2 || true
-            exit 1
-          fi
-          yes | "$SDKMANAGER" --licenses
-
       - name: Verify Android SDK
         run: |
           set -euo pipefail
