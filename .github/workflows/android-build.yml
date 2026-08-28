@@ -31,8 +31,15 @@ jobs:
       - name: Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Install NDK
-        run: sdkmanager --install "ndk;27.3.13750724"
+      - name: Install NDK / CMake / SDK platform
+        run: |
+          set -euo pipefail
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager --install \
+            "ndk;27.3.13750724" \
+            "cmake;3.22.1" \
+            "platforms;android-36" \
+            "build-tools;36.0.0"
 
       - name: Setup FlClash modules (if missing)
         working-directory: Desktop/android
