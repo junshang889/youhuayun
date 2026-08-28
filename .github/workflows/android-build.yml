@@ -78,15 +78,10 @@ jobs:
             echo "core/service/common already present"
           fi
 
-      - name: Gradle cache
-        uses: actions/cache@v4
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
         with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('Desktop/android/**/*.gradle*', 'Desktop/android/gradle/wrapper/*.properties') }}
-          restore-keys: |
-            gradle-${{ runner.os }}-
+          cache-read-only: false
 
       - name: Ensure Gradle wrapper
         run: |
@@ -94,6 +89,7 @@ jobs:
             curl -fsSL -o gradle/wrapper/gradle-wrapper.jar \
               https://github.com/gradle/gradle/raw/v8.13.0/gradle/wrapper/gradle-wrapper.jar
           fi
+          rm -rf "${GRADLE_USER_HOME:-$HOME/.gradle}/wrapper/dists/gradle-8.13-bin"
 
       - name: Build Debug APK
         run: |
@@ -104,14 +100,9 @@ jobs:
           status=${PIPESTATUS[0]}
           set -e
           if [[ "$status" -ne 0 ]]; then
-            echo "::error::Gradle 构建失败，见 gradle-build.log 末尾"
-            echo "===== last 150 lines ====="
-            tail -n 150 gradle-build.log
-            echo "===== errors ====="
-            grep -E 'error:|^e: |FAILURE:|What went wrong|Caused by:|Unresolved' gradle-build.log | tail -n 80 || true
-            find . -name 'CMakeError.log' 2>/dev/null | while read -r f; do
-              echo "===== $f ====="
-              tail -n 80 "$f" || true
+            echo "::error::Gradle 构建失败"
+            tail -n 80 gradle-build.log | while IFS= read -r line; do
+              echo "::error::${line}"
             done
             exit 1
           fi
