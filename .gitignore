@@ -6,6 +6,7 @@ Thumbs.db
 Desktop/node_modules/
 Desktop/out/
 Desktop/dist/
+Desktop/release/
 Desktop/*.log
 
 # 本地工具链（体积大，不进仓库）

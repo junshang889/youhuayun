@@ -1,0 +1,165 @@
+name: Desktop (Windows + macOS)
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+    paths:
+      - 'Desktop/**'
+      - '!Desktop/android/**'
+      - '.github/workflows/desktop-build.yml'
+
+concurrency:
+  group: desktop-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: Desktop
+    shell: bash
+
+jobs:
+  windows:
+    name: Windows NSIS
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      CSC_IDENTITY_AUTO_DISCOVERY: false
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: Desktop/package-lock.json
+
+      - name: Verify Windows core binaries
+        run: |
+          set -euo pipefail
+          missing=0
+          for f in \
+            resources/core/win32/porxyCore.exe \
+            resources/core/win32/porxyHelperService.exe \
+            resources/config/bootstrap.json
+          do
+            if [[ ! -f "$f" ]]; then
+              echo "::error::缺少打包必需文件: $f" >&2
+              missing=1
+            else
+              ls -lh "$f"
+            fi
+          done
+          if [[ "$missing" -ne 0 ]]; then
+            echo "::error::Windows Core 未随仓库提交，无法打包。请先提交 resources/core/win32/" >&2
+            exit 1
+          fi
+
+      - name: Install npm dependencies
+        run: npm ci --no-fund --no-audit
+
+      - name: Build renderer + main
+        run: npm run build
+
+      - name: Package NSIS installer
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+        run: npx electron-builder --win nsis --x64 --publish never
+
+      - name: List release outputs
+        if: always()
+        run: |
+          echo "=== Desktop/release ==="
+          ls -lh release 2>/dev/null || echo "release 目录不存在"
+          find release -maxdepth 2 -type f 2>/dev/null || true
+
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-nsis
+          path: |
+            Desktop/release/*.exe
+            Desktop/release/*.exe.blockmap
+            Desktop/release/latest.yml
+          if-no-files-found: error
+          retention-days: 14
+
+  macos:
+    name: macOS DMG
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: Desktop/package-lock.json
+
+      - name: Verify macOS core binary
+        run: |
+          set -euo pipefail
+          CORE="resources/core/darwin/porxyCore"
+          if [[ ! -f "$CORE" ]]; then
+            echo "::error::缺少 $CORE，无法打包 Mac。请先提交该二进制。" >&2
+            exit 1
+          fi
+          chmod +x "$CORE"
+          ls -lh "$CORE"
+          if [[ ! -f resources/config/bootstrap.json ]]; then
+            echo "::error::缺少 resources/config/bootstrap.json" >&2
+            exit 1
+          fi
+
+      - name: Install npm dependencies
+        run: npm ci --no-fund --no-audit
+
+      - name: Build renderer + main
+        run: npm run build
+
+      - name: Package DMG (arm64 + x64)
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+        run: |
+          set -euo pipefail
+          extra=()
+          if [[ -z "${CSC_LINK:-}" ]]; then
+            extra+=(--config.mac.identity=null --config.mac.hardenedRuntime=false)
+            echo "未配置 CSC_LINK，产出未公证的 DMG（用户需右键打开）。"
+          else
+            export CSC_IDENTITY_AUTO_DISCOVERY=true
+            echo "已检测到 CSC_LINK，将尝试代码签名。"
+          fi
+          npx electron-builder --mac dmg --arm64 --x64 --publish never "${extra[@]}"
+
+      - name: List release outputs
+        if: always()
+        run: |
+          echo "=== Desktop/release ==="
+          ls -lh release 2>/dev/null || echo "release 目录不存在"
+          find release -maxdepth 2 -type f 2>/dev/null || true
+
+      - name: Upload macOS DMG
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-dmg
+          path: |
+            Desktop/release/*.dmg
+            Desktop/release/*.dmg.blockmap
+            Desktop/release/latest-mac.yml
+          if-no-files-found: error
+          retention-days: 14
