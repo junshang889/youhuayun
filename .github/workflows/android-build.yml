@@ -31,33 +31,22 @@ jobs:
       - name: Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: 'cmdline-tools;latest platform-tools platforms;android-36 build-tools;36.0.0 cmake;3.22.1'
-
-      - name: NDK r27c
-        uses: nttld/setup-ndk@v1
-        id: ndk
-        with:
-          ndk-version: r27c
-          add-to-path: false
+          packages: 'cmdline-tools;latest platform-tools platforms;android-36 build-tools;36.0.0 cmake;3.22.1 ndk;27.3.13750724'
 
       - name: Write local.properties
         run: |
           set -euo pipefail
           SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
-          NDK="${{ steps.ndk.outputs.ndk-path }}"
+          NDK="$SDK/ndk/27.3.13750724"
           if [[ -z "$SDK" || ! -d "$SDK" ]]; then
             echo "::error::Android SDK 目录无效: ${SDK:-<empty>}" >&2
             env | sort
             exit 1
           fi
           if [[ ! -f "$NDK/source.properties" ]]; then
-            echo "::error::NDK 未真正安装: $NDK" >&2
-            ls -la "$NDK" 2>/dev/null || true
+            echo "::error::NDK 27.3.13750724 未安装: $NDK" >&2
+            ls -la "$SDK/ndk" 2>/dev/null || true
             exit 1
-          fi
-          mkdir -p "$SDK/ndk"
-          if [[ ! -e "$SDK/ndk/27.3.13750724" ]]; then
-            ln -s "$NDK" "$SDK/ndk/27.3.13750724"
           fi
           {
             printf 'sdk.dir=%s\n' "$SDK"
@@ -82,12 +71,15 @@ jobs:
         run: |
           set -euo pipefail
           SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          NDK="$SDK/ndk/27.3.13750724"
           echo "ANDROID_SDK_ROOT=$SDK"
           ls -la "$SDK/build-tools"
           test -x "$SDK/build-tools/36.0.0/aapt"
           test -d "$SDK/platforms/android-36"
           test -d "$SDK/cmake/3.22.1"
-          echo "Android SDK 校验通过"
+          test -f "$NDK/source.properties"
+          grep -q "27.3.13750724" "$NDK/source.properties"
+          echo "Android SDK + NDK 校验通过"
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -95,16 +87,10 @@ jobs:
           gradle-version: '8.13'
           cache-read-only: false
 
-      - name: Gradle diagnostics
-        run: |
-          set -euo pipefail
-          chmod +x gradlew
-          ./gradlew --version
-          ./gradlew projects --no-daemon --stacktrace 2>&1 | tee gradle-projects.log
-
       - name: Build Debug APK
         run: |
           set -euo pipefail
+          chmod +x gradlew
           set +e
           ./gradlew :app:assembleDebug --stacktrace --no-daemon 2>&1 | tee gradle-build.log
           status=${PIPESTATUS[0]}
