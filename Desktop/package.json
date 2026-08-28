@@ -17,6 +17,7 @@
     "config:verify": "node scripts/encrypt-config.mjs --verify --input ../Clients/config/remote_app_config.json --ciphertext ../Clients/config/remote_app_config.encrypted.txt",
     "config:tool": "powershell -NoProfile -Command \"Start-Process (Resolve-Path './jiemi/index.html').Path\"",
     "config:serve": "npx --yes serve jiemi -p 8765",
+    "pack:portal": "node pack-portal/server.mjs",
     "config:sync-bootstrap": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sync-bootstrap.ps1",
     "pack:win": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-all.ps1 -Target win",
     "pack:android": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-all.ps1 -Target android",
@@ -29,7 +30,7 @@
   },
   "build": {
     "appId": "com.proxy.desktop",
-    "productName": "Proxy Desktop",
+    "productName": "优化云",
     "copyright": "Copyright © 2026 youhuayun",
     "icon": "build/icon.png",
     "publish": [],

@@ -1,0 +1,20 @@
+{
+  "Authentication": "优化云",
+  "logo": "",
+  "panel_type": "v2board",
+  "api_prefix": "/api/v1",
+  "hosts": [],
+  "notice": 1,
+  "exchange": 1,
+  "TrafficDetails": 1,
+  "OnlineTicket": 1,
+  "chatType": "none",
+  "Carousel": [
+    {
+      "Carouselimages": ""
+    }
+  ],
+  "dns_txt_domains": [],
+  "fallback_proxies": [],
+  "description": "优化云 · 安全加速"
+}
