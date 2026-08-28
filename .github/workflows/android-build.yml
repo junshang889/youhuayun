@@ -106,10 +106,7 @@ jobs:
           for log in gradle-build.log gradle-projects.log; do
             if [[ -f "$log" ]]; then
               echo "========== $log ($(wc -c < "$log") bytes) =========="
-              while IFS= read -r line; do
-                echo "::error file=$log::$line"
-              done < <(sed -n '/What went wrong/,/Try:/p' "$log" | head -20)
-              head -20 "$log" | while IFS= read -r line; do
+              grep -E "^e: |^w: |What went wrong|FAILURE|BUILD FAILED|error:" "$log" | head -80 | while IFS= read -r line; do
                 echo "::error file=$log::$line"
               done
             fi
