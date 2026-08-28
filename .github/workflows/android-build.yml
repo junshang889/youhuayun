@@ -95,32 +95,48 @@ jobs:
           gradle-version: '8.13'
           cache-read-only: false
 
+      - name: Gradle diagnostics
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          ./gradlew --version
+          ./gradlew projects --no-daemon --stacktrace 2>&1 | tee gradle-projects.log
+
       - name: Build Debug APK
         run: |
           set -euo pipefail
-          which gradle
-          gradle --version
           set +e
-          gradle :app:assembleDebug --stacktrace --no-daemon 2>&1 | tee gradle-build.log
+          ./gradlew :app:assembleDebug --stacktrace --no-daemon 2>&1 | tee gradle-build.log
           status=${PIPESTATUS[0]}
           set -e
           if [[ "$status" -ne 0 ]]; then
-            echo "::error::Gradle 构建失败"
-            echo "::group::What went wrong"
-            awk '/^\* What went wrong:/,/^\* Try:/' gradle-build.log || true
-            echo "::endgroup::"
-            echo "::group::完整 Gradle 日志"
-            cat gradle-build.log
-            echo "::endgroup::"
+            echo "::error::Gradle 构建失败，详见 Report build errors 步骤"
             exit 1
           fi
+
+      - name: Report build errors
+        if: failure()
+        run: |
+          for log in gradle-build.log gradle-projects.log; do
+            if [[ -f "$log" ]]; then
+              echo "========== $log ($(wc -c < "$log") bytes) =========="
+              while IFS= read -r line; do
+                echo "::error file=$log::$line"
+              done < <(sed -n '/What went wrong/,/Try:/p' "$log" | head -20)
+              head -20 "$log" | while IFS= read -r line; do
+                echo "::error file=$log::$line"
+              done
+            fi
+          done
 
       - name: Upload gradle log
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: android-gradle-log
-          path: Desktop/android/gradle-build.log
+          path: |
+            Desktop/android/gradle-build.log
+            Desktop/android/gradle-projects.log
           if-no-files-found: ignore
           retention-days: 7
 
