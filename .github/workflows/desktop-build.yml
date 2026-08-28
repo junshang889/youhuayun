@@ -14,6 +14,9 @@ concurrency:
   group: desktop-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 defaults:
   run:
     working-directory: Desktop
@@ -24,9 +27,6 @@ jobs:
     name: Windows NSIS
     runs-on: windows-latest
     timeout-minutes: 45
-    env:
-      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      CSC_IDENTITY_AUTO_DISCOVERY: false
 
     steps:
       - name: Checkout
@@ -46,7 +46,8 @@ jobs:
           for f in \
             resources/core/win32/porxyCore.exe \
             resources/core/win32/porxyHelperService.exe \
-            resources/config/bootstrap.json
+            resources/config/bootstrap.json \
+            build/icon.png
           do
             if [[ ! -f "$f" ]]; then
               echo "::error::缺少打包必需文件: $f" >&2
@@ -56,7 +57,6 @@ jobs:
             fi
           done
           if [[ "$missing" -ne 0 ]]; then
-            echo "::error::Windows Core 未随仓库提交，无法打包。请先提交 resources/core/win32/" >&2
             exit 1
           fi
 
@@ -68,9 +68,11 @@ jobs:
 
       - name: Package NSIS installer
         env:
-          CSC_LINK: ${{ secrets.CSC_LINK }}
-          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
-        run: npx electron-builder --win nsis --x64 --publish never
+          # Actions 自带 GITHUB_TOKEN，electron-builder 会当成要发 GitHub Release
+          GH_TOKEN: ''
+          GITHUB_TOKEN: ''
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npx electron-builder --win --x64 --publish never
 
       - name: List release outputs
         if: always()
@@ -94,8 +96,6 @@ jobs:
     name: macOS DMG
     runs-on: macos-latest
     timeout-minutes: 60
-    env:
-      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
     steps:
       - name: Checkout
@@ -113,13 +113,17 @@ jobs:
           set -euo pipefail
           CORE="resources/core/darwin/porxyCore"
           if [[ ! -f "$CORE" ]]; then
-            echo "::error::缺少 $CORE，无法打包 Mac。请先提交该二进制。" >&2
+            echo "::error::缺少 $CORE，无法打包 Mac。" >&2
             exit 1
           fi
           chmod +x "$CORE"
           ls -lh "$CORE"
           if [[ ! -f resources/config/bootstrap.json ]]; then
             echo "::error::缺少 resources/config/bootstrap.json" >&2
+            exit 1
+          fi
+          if [[ ! -f build/icon.png ]]; then
+            echo "::error::缺少 build/icon.png" >&2
             exit 1
           fi
 
@@ -129,22 +133,15 @@ jobs:
       - name: Build renderer + main
         run: npm run build
 
-      - name: Package DMG (arm64 + x64)
+      - name: Package DMG
         env:
-          CSC_LINK: ${{ secrets.CSC_LINK }}
-          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
-          CSC_IDENTITY_AUTO_DISCOVERY: false
+          GH_TOKEN: ''
+          GITHUB_TOKEN: ''
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: |
           set -euo pipefail
-          extra=()
-          if [[ -z "${CSC_LINK:-}" ]]; then
-            extra+=(--config.mac.identity=null --config.mac.hardenedRuntime=false)
-            echo "未配置 CSC_LINK，产出未公证的 DMG（用户需右键打开）。"
-          else
-            export CSC_IDENTITY_AUTO_DISCOVERY=true
-            echo "已检测到 CSC_LINK，将尝试代码签名。"
-          fi
-          npx electron-builder --mac dmg --arm64 --x64 --publish never "${extra[@]}"
+          echo "未配置苹果证书，产出未公证 DMG（用户需右键打开）。"
+          npx electron-builder --mac --arm64 --publish never
 
       - name: List release outputs
         if: always()

@@ -2,14 +2,15 @@
   "name": "proxy-desktop",
   "version": "0.1.0",
   "description": "Electron desktop client — Clash.Meta + v2board panel",
+  "author": "youhuayun",
   "main": "./out/main/index.js",
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "build": "electron-vite build",
     "preview": "electron-vite preview",
-    "build:win": "npm run build && electron-builder --win",
-    "build:mac": "npm run build && electron-builder --mac",
-    "build:linux": "npm run build && electron-builder --linux",
+    "build:win": "npm run build && electron-builder --win --publish never",
+    "build:mac": "npm run build && electron-builder --mac --publish never",
+    "build:linux": "npm run build && electron-builder --linux --publish never",
     "config:gen-key": "node scripts/encrypt-config.mjs --generate-key",
     "config:encrypt": "node scripts/encrypt-config.mjs --input ../Clients/config/remote_app_config.json",
     "config:decrypt": "node scripts/encrypt-config.mjs --decrypt --ciphertext ../Clients/config/remote_app_config.encrypted.txt --output ../Clients/config/remote_app_config.decrypted.json",
@@ -29,8 +30,13 @@
   "build": {
     "appId": "com.proxy.desktop",
     "productName": "Proxy Desktop",
+    "copyright": "Copyright © 2026 youhuayun",
+    "icon": "build/icon.png",
+    "publish": [],
+    "forceCodeSigning": false,
     "directories": {
-      "output": "release"
+      "output": "release",
+      "buildResources": "build"
     },
     "files": [
       "out/**/*",
@@ -45,8 +51,8 @@
         ]
       },
       {
-        "from": "resources/core",
-        "to": "core",
+        "from": "resources/core/${platform}",
+        "to": "core/${platform}",
         "filter": [
           "**/*"
         ]
@@ -60,19 +66,27 @@
       }
     ],
     "win": {
+      "signAndEditExecutable": false,
       "target": [
         "nsis"
       ]
     },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "${productName}-Setup-${version}.${ext}"
+    },
     "mac": {
+      "identity": null,
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
       "target": [
         "dmg"
       ],
       "category": "public.app-category.utilities",
-      "hardenedRuntime": true,
-      "gatekeeperAssess": false,
       "entitlements": "build/entitlements.mac.plist",
-      "entitlementsInherit": "build/entitlements.mac.plist"
+      "entitlementsInherit": "build/entitlements.mac.plist",
+      "artifactName": "${productName}-${version}-${arch}.${ext}"
     },
     "linux": {
       "target": [
