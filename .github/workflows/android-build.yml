@@ -81,22 +81,15 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
+          gradle-version: '8.13'
           cache-read-only: false
-
-      - name: Ensure Gradle wrapper
-        run: |
-          if [[ ! -f gradle/wrapper/gradle-wrapper.jar ]]; then
-            curl -fsSL -o gradle/wrapper/gradle-wrapper.jar \
-              https://github.com/gradle/gradle/raw/v8.13.0/gradle/wrapper/gradle-wrapper.jar
-          fi
-          rm -rf "${GRADLE_USER_HOME:-$HOME/.gradle}/wrapper/dists/gradle-8.13-bin"
 
       - name: Build Debug APK
         run: |
           set -euo pipefail
-          chmod +x gradlew
+          gradle --version
           set +e
-          ./gradlew :app:assembleDebug --stacktrace --no-daemon 2>&1 | tee gradle-build.log
+          gradle :app:assembleDebug --stacktrace --no-daemon 2>&1 | tee gradle-build.log
           status=${PIPESTATUS[0]}
           set -e
           if [[ "$status" -ne 0 ]]; then
