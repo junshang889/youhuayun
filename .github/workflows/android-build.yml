@@ -31,7 +31,7 @@ jobs:
       - name: Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: 'platform-tools platforms;android-36 build-tools;36.0.0 cmake;3.22.1'
+          packages: 'cmdline-tools;latest platform-tools platforms;android-36 build-tools;36.0.0 cmake;3.22.1'
 
       - name: NDK r27c
         uses: nttld/setup-ndk@v1
@@ -78,6 +78,38 @@ jobs:
             echo "core/service/common already present"
           fi
 
+      - name: Accept Android SDK licenses
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          SDKMANAGER=""
+          for candidate in \
+            "$SDK/cmdline-tools/latest/bin/sdkmanager" \
+            "$SDK/cmdline-tools/bin/sdkmanager" \
+            "$SDK/tools/bin/sdkmanager"; do
+            if [[ -x "$candidate" ]]; then
+              SDKMANAGER="$candidate"
+              break
+            fi
+          done
+          if [[ -z "$SDKMANAGER" ]]; then
+            echo "::error::未找到 sdkmanager，无法确认 Android SDK license" >&2
+            ls -la "$SDK" >&2 || true
+            exit 1
+          fi
+          yes | "$SDKMANAGER" --licenses
+
+      - name: Verify Android SDK
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          echo "ANDROID_SDK_ROOT=$SDK"
+          ls -la "$SDK/build-tools"
+          test -x "$SDK/build-tools/36.0.0/aapt"
+          test -d "$SDK/platforms/android-36"
+          test -d "$SDK/cmake/3.22.1"
+          echo "Android SDK 校验通过"
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -87,6 +119,7 @@ jobs:
       - name: Build Debug APK
         run: |
           set -euo pipefail
+          which gradle
           gradle --version
           set +e
           gradle :app:assembleDebug --stacktrace --no-daemon 2>&1 | tee gradle-build.log
@@ -94,9 +127,12 @@ jobs:
           set -e
           if [[ "$status" -ne 0 ]]; then
             echo "::error::Gradle 构建失败"
-            tail -n 80 gradle-build.log | while IFS= read -r line; do
-              echo "::error::${line}"
-            done
+            echo "::group::What went wrong"
+            awk '/^\* What went wrong:/,/^\* Try:/' gradle-build.log || true
+            echo "::endgroup::"
+            echo "::group::完整 Gradle 日志"
+            cat gradle-build.log
+            echo "::endgroup::"
             exit 1
           fi
 
