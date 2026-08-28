@@ -1,17 +1,21 @@
 package com.follow.clash.service.models
 
+import android.os.Parcelable
 import com.follow.clash.common.AccessControlMode
 import java.net.Inet4Address
 import java.net.Inet6Address
 import java.net.InetAddress
+import kotlinx.parcelize.Parcelize
 
+@Parcelize
 data class AccessControlProps(
     val enable: Boolean,
     val mode: AccessControlMode,
     val acceptList: List<String>,
     val rejectList: List<String>,
-)
+) : Parcelable
 
+@Parcelize
 data class VpnOptions(
     val enable: Boolean,
     val port: Int,
@@ -23,7 +27,7 @@ data class VpnOptions(
     val bypassDomain: List<String>,
     val stack: String,
     val routeAddress: List<String>,
-)
+) : Parcelable
 
 data class CIDR(
     val address: InetAddress,

@@ -1,7 +1,7 @@
 package com.proxy.desktop.vpn
 
 import com.follow.clash.common.AccessControlMode
-import com.follow.clash.service.models.AccessControl
+import com.follow.clash.service.models.AccessControlProps
 import com.follow.clash.service.models.VpnOptions
 
 /** 对齐 Clients globalState.getVpnOptions 默认值 */
@@ -11,7 +11,7 @@ object VpnDefaults {
         port = port,
         ipv6 = false,
         dnsHijacking = true,
-        accessControl = AccessControl(
+        accessControlProps = AccessControlProps(
             enable = false,
             mode = AccessControlMode.ACCEPT_SELECTED,
             acceptList = emptyList(),

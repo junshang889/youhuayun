@@ -21,6 +21,7 @@ plugins {
     id("com.android.library") version "8.12.2" apply false
     id("org.jetbrains.kotlin.android") version "2.2.10" apply false
     id("org.jetbrains.kotlin.plugin.compose") version "2.2.10" apply false
+    id("org.jetbrains.kotlin.plugin.parcelize") version "2.2.10" apply false
 }
 
 dependencyResolutionManagement {

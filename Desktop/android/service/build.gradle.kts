@@ -3,11 +3,16 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
     id("com.android.library")
     id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.parcelize")
 }
 
 android {
     namespace = "com.follow.clash.service"
     compileSdk = libs.versions.compileSdk.get().toInt()
+
+    buildFeatures {
+        aidl = true
+    }
 
     defaultConfig {
         minSdk = libs.versions.minSdk.get().toInt()

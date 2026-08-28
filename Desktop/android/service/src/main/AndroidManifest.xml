@@ -5,6 +5,10 @@
 
     <application>
         <service
+            android:name=".RemoteService"
+            android:exported="false" />
+
+        <service
             android:name=".VpnService"
             android:exported="false"
             android:foregroundServiceType="specialUse"
